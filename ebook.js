@@ -59,12 +59,17 @@
     grid.innerHTML = `<div class="eb-info">${teks}</div>`;
   }
 
+  // Baris yang tidak ada datanya tidak ditampilkan
+  function baris(label, isi) {
+    return isi && isi !== '-' ? `<p><b>${label}:</b>${esc(isi)}</p>` : '';
+  }
+
   function tampil() {
     if (!data.length) return info('Belum ada e-book.');
     const angka = n => n.toLocaleString('id-ID');
     grid.innerHTML = data.map(b => {
       const id = encodeURIComponent(b.id);
-      const baca = `href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener" data-jenis="lihat" data-id="${esc(b.id)}"`;
+      const baca = `href="https://drive.google.com/file/d/${id}/preview" target="_blank" rel="noopener" data-jenis="lihat" data-id="${esc(b.id)}"`;
       return `
         <div class="eb-card">
           <a class="eb-cover" ${baca}>
@@ -74,17 +79,15 @@
             <div class="eb-stat">
               <span><i class="fa-solid fa-star" style="color:#f59e0b"></i> ${b.rating.toFixed(1)}</span>
               <span><i class="fa-solid fa-eye"></i> ${angka(b.dilihat)}</span>
-              <span><i class="fa-solid fa-download"></i> ${angka(b.diunduh)}</span>
             </div>
           </a>
           <div class="eb-body">
             <h3>${esc(b.judul)}</h3>
-            <p><b>Penulis:</b>${esc(b.penulis)}</p>
-            <p><b>Ilustrator:</b>${esc(b.ilustrator)}</p>
-            <p><b>Tema:</b>${esc(b.tema)}</p>
+            ${baris('Penulis', b.penulis)}
+            ${baris('Ilustrator', b.ilustrator)}
+            ${baris('Tema', b.tema)}
             <div class="eb-aksi">
               <a ${baca}>Baca Selengkapnya</a>
-              <a href="https://drive.google.com/uc?export=download&id=${id}" target="_blank" rel="noopener" data-jenis="unduh" data-id="${esc(b.id)}" title="Unduh"><i class="fa-solid fa-download"></i></a>
             </div>
           </div>
         </div>`;
