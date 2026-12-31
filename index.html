@@ -2268,5 +2268,61 @@
   </script>
   <script src="ebook.js" data-api="https://script.google.com/macros/s/AKfycbzDmjOQUY8cmLRyQ5Yvi83xdSzhGKYzBIydYzIFsg4_f09-hsmBr-z9bzM0h9o5dGlmgQ/exec"></script>
   <script src="laporan.js" data-api="https://script.google.com/macros/s/AKfycbzDmjOQUY8cmLRyQ5Yvi83xdSzhGKYzBIydYzIFsg4_f09-hsmBr-z9bzM0h9o5dGlmgQ/exec"></script>
+  
+<script>
+  // ===== Jembatan lokasi (GPS) =====
+  // Dialog izin lokasi iPhone menampilkan alamat halaman yang memintanya. Halaman Apps Script berjalan di
+  // script.googleusercontent.com, jadi posisi GPS diminta di halaman ini (level atas) lalu dikirim balik lewat postMessage.
+  (function () {
+    function fromApp(src) {
+      try {
+        var root = document.getElementById('appFrame').contentWindow;
+        for (var w = src, i = 0; w && i < 8; i++) {
+          if (w === root) return true;
+          if (w.parent === w) break;
+          w = w.parent;
+        }
+      } catch (e) {}
+      return false;
+    }
+    // Deteksi fungsi GPS peramban yang dimodifikasi (aplikasi fake GPS)
+    function geoAsli() {
+      try {
+        var g = navigator.geolocation;
+        return [g.getCurrentPosition, g.watchPosition].every(function (f) { return /\[native code\]/.test(Function.prototype.toString.call(f)); });
+      } catch (e) { return true; }
+    }
+    var aktif = {};
+    function kirim(src, id, act, extra) {
+      try { src.postMessage(Object.assign({ epresensi: 'geo', act: act, id: id }, extra || {}), '*'); } catch (e) {}
+    }
+    function berhenti(id) {
+      var w = aktif[id];
+      if (!w) return;
+      clearTimeout(w.t);
+      try { navigator.geolocation.clearWatch(w.wid); } catch (e) {}
+      delete aktif[id];
+    }
+    function mulai(src, id) {
+      berhenti(id);
+      kirim(src, id, 'ack', { geoNative: geoAsli() });
+      if (!navigator.geolocation) return kirim(src, id, 'error', { code: 0 });
+      var wid = navigator.geolocation.watchPosition(function (p) {
+        var c = p.coords;
+        kirim(src, id, 'pos', { lat: c.latitude, lng: c.longitude, acc: c.accuracy, alt: c.altitude, ts: p.timestamp });
+      }, function (e) {
+        kirim(src, id, 'error', { code: e && e.code, message: e && e.message });
+      }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+      // pengaman: pemantauan berhenti sendiri setelah 30 detik
+      aktif[id] = { wid: wid, t: setTimeout(function () { berhenti(id); }, 30000) };
+    }
+    window.addEventListener('message', function (ev) {
+      var d = ev.data;
+      if (!d || d.epresensi !== 'geo' || typeof d.id !== 'number' || !fromApp(ev.source)) return;
+      if (d.act === 'watch') mulai(ev.source, d.id);
+      else if (d.act === 'stop') berhenti(d.id);
+    });
+  })();
+</script>
 </body>
 </html>
